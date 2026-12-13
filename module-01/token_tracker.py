@@ -16,7 +16,6 @@ from pathlib import Path
 
 # Бесплатный лимит GigaChat Lite (вход + выход)
 FREE_LIMIT_TOKENS = 900_000
-
 WARN_AT = 0.75   # 75% лимита — предупреждение
 ALERT_AT = 0.90  # 90% лимита — алерт
 
@@ -24,7 +23,7 @@ ALERT_AT = 0.90  # 90% лимита — алерт
 # все модули курса. Если положить файл в папку модуля, счётчик обнулялся бы
 # на каждом новом модуле, и до лимита в 900 000 токенов можно было бы доехать
 # незаметно.
-STATS_FILE = Path(__file__).parent.parent / ".token_usage.json"
+STATS_FILE = Path(__file__).resolve().parent.parent / ".token_usage.json"
 
 
 def _fmt(n: int) -> str:
@@ -35,21 +34,28 @@ def _fmt(n: int) -> str:
 def _calls(n: int) -> str:
     """1 вызов / 2 вызова / 5 вызовов."""
     last, last_two = n % 10, n % 100
+
     if last == 1 and last_two != 11:
         word = "вызов"
     elif last in (2, 3, 4) and last_two not in (12, 13, 14):
         word = "вызова"
     else:
         word = "вызовов"
+
     return f"{n} {word}"
 
 
 def _load() -> dict:
     if STATS_FILE.exists():
         try:
-            return json.loads(STATS_FILE.read_text(encoding="utf-8"))
+            data = json.loads(STATS_FILE.read_text(encoding="utf-8"))
+            if isinstance(data, dict):
+                data.setdefault("total_tokens", 0)
+                data.setdefault("calls", 0)
+                return data
         except Exception:
             pass
+
     return {"total_tokens": 0, "calls": 0}
 
 
@@ -58,7 +64,12 @@ _session_tokens = 0
 _session_calls = 0
 
 
-def record(provider: str, prompt_tokens: int, completion_tokens: int, quiet: bool = False) -> None:
+def record(
+    provider: str,
+    prompt_tokens: int,
+    completion_tokens: int,
+    quiet: bool = False,
+) -> None:
     """Записать расход токенов одного вызова модели.
 
     quiet=True — не печатать строку по каждому вызову. Нужно там, где вызовов
@@ -76,8 +87,10 @@ def record(provider: str, prompt_tokens: int, completion_tokens: int, quiet: boo
     _session_tokens += total
     _session_calls += 1
 
+    STATS_FILE.parent.mkdir(parents=True, exist_ok=True)
     STATS_FILE.write_text(
-        json.dumps(_stats, ensure_ascii=False, indent=2), encoding="utf-8"
+        json.dumps(_stats, ensure_ascii=False, indent=2),
+        encoding="utf-8",
     )
 
     if not quiet:
@@ -87,9 +100,13 @@ def record(provider: str, prompt_tokens: int, completion_tokens: int, quiet: boo
         )
 
     ratio = _stats["total_tokens"] / FREE_LIMIT_TOKENS
-    remaining = FREE_LIMIT_TOKENS - _stats["total_tokens"]
+    remaining = max(0, FREE_LIMIT_TOKENS - _stats["total_tokens"])
+
     if ratio >= ALERT_AT:
-        print(f"   [!] Осталось {_fmt(remaining)} токенов из {_fmt(FREE_LIMIT_TOKENS)}. Экономь запросы.")
+        print(
+            f"   [!] Осталось {_fmt(remaining)} токенов из "
+            f"{_fmt(FREE_LIMIT_TOKENS)}. Экономь запросы."
+        )
     elif ratio >= WARN_AT:
         print(f"   [!] Использовано {ratio * 100:.0f}% бесплатного лимита.")
 
@@ -107,9 +124,18 @@ def print_report() -> None:
     print(f"  Использовано : {_fmt(used)} токенов ({ratio:.1f}% лимита)")
     print(f"  Осталось     : {_fmt(remaining)} токенов")
     print(f"  Вызовов всего: {_stats['calls']}")
+
     if _session_calls:
-        print(f"  В этом запуске: {_fmt(_session_tokens)} токенов ({_calls(_session_calls)})")
+        print(
+            f"  В этом запуске: {_fmt(_session_tokens)} токенов "
+            f"({_calls(_session_calls)})"
+        )
+
     print("=" * 60)
+
+
+if __name__ == "__main__":
+    print_report()
 
 
 if __name__ == "__main__":
