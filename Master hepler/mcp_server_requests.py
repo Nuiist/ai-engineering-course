@@ -72,9 +72,9 @@ def _create(equipment_id: str, description: str, priority: str, basis: list, rol
 @app.tool()
 def create_request(equipment_id: str, description: str, priority: str, basis: list[str],
                    role: str = "viewer", approval: dict | None = None) -> dict:
-    """Создаёт заявку на обслуживание оборудования и сохраняет её в журнал заявок.
+    """Создаёт заявку на обслуживание оборудования и сохраняет её в журнал заявок
 
-    Только с подтверждением человека и ролью shift_master/engineer/admin. Не идемпотентно.
+    Только с подтверждением человека и ролью shift_master/engineer/admin
     """
     result = _create(equipment_id, description, priority, basis, role, approval)
     log_action(SERVER, "create_request",
