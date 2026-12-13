@@ -1,13 +1,15 @@
+
 """
 Модуль 1 — параметры LLM-запроса, подсчёт токенов и резервный провайдер.
 
 Что делает этот файл:
-  call_gigachat(...)   спрашивает GigaChat  — основной провайдер
-  call_huggingface(...) спрашивает HuggingFace — резервный провайдер
-  ask_llm(...)         решает, кого спросить, и меряет время ответа
+- call_gigachat(...)    — спрашивает GigaChat (основной провайдер)
+- call_huggingface(...) — спрашивает HuggingFace (резервный провайдер)
+- ask_llm(...)          — решает, кого спросить, и меряет время ответа
 
 Занятие 2: меняешь только блок "НАСТРОЙКИ СТУДЕНТА" (TODO 1-4) и смотришь,
-           как параметры влияют на ответ, на токены и на повторяемость.
+как параметры влияют на ответ, на токены и на повторяемость.
+
 Занятие 3: дописываешь тело функции ask_llm (TODO 5) — резервный провайдер.
 
 Запуск:
@@ -25,39 +27,34 @@ from openai import OpenAI
 import token_tracker
 
 # Ключи берутся из .env в корне проекта (создан в Занятии 1)
-load_dotenv(Path(__file__).parent.parent / ".env")
-
+load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
 # ====================================================================
-#  НАСТРОЙКИ СТУДЕНТА — меняй только этот блок
+# НАСТРОЙКИ СТУДЕНТА — меняй только этот блок
 # ====================================================================
 
 # TODO 1: впиши свой вопрос на русском языке.
 # Возьми рабочий вопрос, а не "привет". Например:
-#   "Перечисли 3 причины остановки конвейера и что проверить в каждом случае."
-MY_QUESTION = "Обьясни как делают сосиски как для ребёнка"
+# "Перечисли 3 причины остановки конвейера и что проверить в каждом случае."
+MY_QUESTION = "Перечисли 3 причины остановки конвейера и что проверить в каждом случае."
 
 # TODO 2: температура — насколько свободно отвечает модель.
-#   0.0 = строго и предсказуемо (один и тот же ответ на один и тот же вопрос)
-#   1.0 = разнообразно и "творчески" (ответы будут отличаться)
-# В практике Занятия 2 ты запустишь файл дважды с 0.0 и дважды с 1.0 и сравнишь.
-TEMPERATURE = 0
+# 0.0 = строго и предсказуемо (один и тот же ответ на один и тот же вопрос)
+# 1.0 = разнообразно и "творчески" (ответы будут отличаться)
+TEMPERATURE = 0.7
 
 # TODO 3: max_tokens — потолок длины ответа.
-#   Если ответ обрывается на полуслове, в выводе будет finish_reason = length.
-#   Попробуй 50 (ответ обрежется) и 500 (ответ поместится целиком).
+# Если ответ обрывается на полуслове, в выводе будет finish_reason = length.
+# Попробуй 50 (ответ обрежется) и 500 (ответ поместится целиком).
 MAX_TOKENS = 500
 
 # TODO 4: system prompt — "роль" модели. Задаёт тон и рамки ответа.
-#   Попробуй минимум два варианта, например:
-#     "Ты - строгий технический специалист, отвечаешь кратко и по делу."
-#     "Ты - терпеливый наставник, объясняешь как новичку, с примерами."
-SYSTEM_PROMPT = "Ты грустный ИИ, описвай всё пессимистично и плачь"
-
+SYSTEM_PROMPT = "Ты - помощник инженера промышленного предприятия."
 
 # ====================================================================
-#  КОД НИЖЕ УЖЕ РАБОТАЕТ — менять не нужно, но прочитай его
+# КОД НИЖЕ УЖЕ РАБОТАЕТ — менять не нужно, но прочитай его
 # ====================================================================
+
 
 def call_gigachat(question: str) -> dict:
     """Спрашивает GigaChat. Возвращает ответ, токены и причину остановки."""
@@ -75,12 +72,14 @@ def call_gigachat(question: str) -> dict:
         scope=os.getenv("GIGACHAT_SCOPE", "GIGACHAT_API_PERS"),
         verify_ssl_certs=False,
     ) as client:
-        response = client.chat({
-            "messages": messages,
-            "model": "GigaChat",
-            "temperature": TEMPERATURE,
-            "max_tokens": MAX_TOKENS,
-        })
+        response = client.chat(
+            {
+                "messages": messages,
+                "model": "GigaChat",
+                "temperature": TEMPERATURE,
+                "max_tokens": MAX_TOKENS,
+            }
+        )
 
     usage = response.usage
     token_tracker.record("GigaChat", usage.prompt_tokens, usage.completion_tokens)
@@ -128,27 +127,20 @@ def call_huggingface(question: str) -> dict:
 def ask_llm(question: str) -> tuple:
     """Задаёт вопрос модели. Возвращает (результат, имя_провайдера, latency).
 
-    TODO 5 (Занятие 3): сейчас резерва нет — если GigaChat недоступен,
-    скрипт просто падает. Твоя задача — сделать так, чтобы при ЛЮБОЙ ошибке
-    GigaChat вопрос уходил в HuggingFace, а пользователь всё равно получал ответ.
-
-    Что нужно сделать:
-      1. Оберни вызов call_gigachat в try / except Exception as e.
-      2. В блоке except: напечатай предупреждение с текстом ошибки,
-         вызови call_huggingface(question) и поставь provider = "HuggingFace".
-      3. Строку с latency и return не трогай — она уже написана.
+    TODO 5 (Занятие 3): fallback реализован.
+    Если GigaChat падает по любой ошибке, запрос уходит в HuggingFace.
     """
     start = time.time()
 
-    try:    
+    try:
         result = call_gigachat(question)
         provider = "GigaChat"
-    # --- конец блока ---
-    except Exception as e: 
-        print ("Oi yoi, Gigachat is dead, oi yoi")
-        result=call_huggingface(question)
-        provider = "GigaChat"
-        
+    except Exception as e:
+        print(f"[!] GigaChat недоступен: {e}")
+        print("    Переключаюсь на резервный провайдер HuggingFace...")
+        result = call_huggingface(question)
+        provider = "HuggingFace"
+
     latency = time.time() - start
     return result, provider, latency
 
@@ -170,15 +162,17 @@ def main():
     try:
         result, provider, latency = ask_llm(MY_QUESTION)
     except Exception as e:
-        print(f"Оба провайдера недоступны: {e}")
+        print(f"Оба провайдеры недоступны: {e}")
         return
 
     print(f"[{provider}] ответил за {latency:.2f} сек.")
     print()
     print(f"Ответ: {result['answer']}")
     print()
-    print(f"Токены: {result['total_tokens']} "
-          f"(вход: {result['prompt_tokens']}, выход: {result['completion_tokens']})")
+    print(
+        f"Токены: {result['total_tokens']} "
+        f"(вход: {result['prompt_tokens']}, выход: {result['completion_tokens']})"
+    )
     print(f"finish_reason: {result['finish_reason']}")
 
     if result["finish_reason"] == "length":
