@@ -20,7 +20,7 @@ SERVER = "promtech-requests"
 REQUESTS_PATH = OUTBOX_DIR / "requests.json"
 SECRET = os.environ.get("SHIFT_CONFIRM_SECRET", "")
 
-# Роли, которым разрешено создавать заявки. "viewer" — только чтение (дефолт нарочно безопасный).
+# Роли, которым разрешено создавать заявки. viewer - только чтение
 ALLOWED_TO_CREATE_REQUEST = {"shift_master", "engineer", "admin"}
 ALLOWED_PRIORITIES = {"low", "medium", "high", "critical"}
 
