@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Помощник мастера смены</title>
+<style>
+:root{
+  --paper:#eceff2; --panel:#f8f9fa; --ink:#14202b; --steel:#3b5166; --mute:#5d6e80; --rule:#c5ced7;
+  --signal:#f0b400; --signal-ink:#241b00; --ok:#14733a; --bad:#b3261e; --tool:#1d5a96;
+  --head:Bahnschrift,"DIN Alternate","Arial Narrow","Segoe UI",system-ui,sans-serif;
+  --body:system-ui,"Segoe UI",Roboto,sans-serif;
+  --mono:ui-monospace,"Cascadia Mono",Consolas,Menlo,monospace;
+}
+@media (prefers-color-scheme:dark){:root{
+  --paper:#10171e; --panel:#18212a; --ink:#e6ebf0; --steel:#9fb3c8; --mute:#8b9db0; --rule:#2d3a47;
+  --signal:#f0b400; --signal-ink:#1f1700; --ok:#4cc380; --bad:#ff7b72; --tool:#79b4f2;
+}}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--paper);color:var(--ink);font:15px/1.5 var(--body)}
+header{display:flex;flex-wrap:wrap;gap:6px 22px;align-items:baseline;padding:14px 22px;border-bottom:2px solid var(--ink)}
+h1{font:600 23px/1.2 var(--head);margin:0}
+.pills{display:flex;flex-wrap:wrap;gap:6px 16px;color:var(--mute);font-size:13px}
+.pills span::before{content:display:inline-block;width:8px;height:8px;margin-right:6px;background:var(--mute)}
+.pills .on::before{background:var(--ok)} .pills .off::before{background:var(--bad)}
+.wrap{display:grid;grid-template-columns:minmax(280px,350px) 1fr;min-height:calc(100vh - 62px)}
+aside{padding:18px 22px;border-right:1px solid var(--rule);background:var(--panel)}
+main{padding:18px 26px 60px;min-width:0}
+h2{font:600 16px var(--head);margin:0 0 8px}
+.scen{display:flex;flex-direction:column;margin-bottom:18px;border-top:1px solid var(--rule)}
+.scen button{all:unset;cursor:pointer;padding:8px 2px;border-bottom:1px solid var(--rule)}
+.scen button:hover b{text-decoration:underline}
+.scen button:focus-visible,button.go:focus-visible,.gate button:focus-visible,.link:focus-visible{outline:3px solid var(--tool);outline-offset:2px}
+.scen small{display:block;color:var(--mute);font-size:12.5px}
+textarea,select{width:100%;font:inherit;color:inherit;background:var(--paper);border:1px solid var(--steel);border-radius:2px;padding:8px}
+textarea{min-height:120px;resize:vertical}
+label{display:block;margin:12px 0 4px;color:var(--mute);font-size:13px}
+button.go{margin-top:14px;width:100%;padding:11px;font:600 16px var(--head);background:var(--ink);color:var(--paper);border:0;border-radius:2px;cursor:pointer}
+button.go:disabled{opacity:.45;cursor:progress}
+.err{margin-top:10px;color:var(--bad);font-size:14px}
+.stats{display:flex;flex-wrap:wrap;gap:4px 26px;margin:0 0 18px;padding-bottom:12px;border-bottom:1px solid var(--rule)}
+.stats div{min-width:84px} .stats b{display:block;font:600 22px var(--head)} .stats span{color:var(--mute);font-size:12.5px}
+.empty{color:var(--mute);max-width:56ch}
+.rail{margin-left:8px;padding-left:24px;border-left:2px solid var(--rule)}
+.ev{position:relative;margin:0 0 12px}
+.ev::before{content:"";position:absolute;left:-32px;top:5px;width:12px;height:12px;background:var(--paper);border:2px solid var(--steel)}
+.ev.llm{margin-top:22px} .ev.llm::before{background:var(--steel)}
+.ev.tool::before{border-color:var(--tool)} .ev.err::before{background:var(--bad);border-color:var(--bad)}
+.ev.fin::before{background:var(--ok);border-color:var(--ok)}
+.ev h3{font:600 17px var(--head);margin:0}
+.meta{display:flex;flex-wrap:wrap;gap:0 16px;color:var(--mute);font-size:12.5px}
+details{border:1px solid var(--rule);background:var(--panel);border-radius:2px}
+summary{cursor:pointer;padding:6px 10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+summary b{color:var(--tool)} summary code,pre{font-family:var(--mono);font-size:12.5px}
+summary code{color:var(--mute)}
+pre{margin:0;padding:8px 10px;border-top:1px solid var(--rule);max-height:320px;overflow:auto;white-space:pre-wrap;word-break:break-word}
+.gate{border:2px solid var(--ink);background:var(--panel);padding:0 0 12px}
+.gate::before{content:"";display:block;height:10px;background:repeating-linear-gradient(-45deg,var(--signal) 0 12px,var(--signal-ink) 12px 24px)}
+.gate>*{margin-left:14px;margin-right:14px}
+.gate h3{margin-top:10px}
+.gate dl{display:grid;grid-template-columns:auto 1fr;gap:2px 14px;margin:8px 14px}
+.gate dt{color:var(--mute)} .gate dd{margin:0}
+.gate .note{color:var(--mute);font-size:13px}
+.gate .row{display:flex;gap:10px;margin-top:10px}
+.gate button{font:600 15px var(--head);padding:9px 16px;border-radius:2px;cursor:pointer;border:2px solid var(--ink)}
+.gate .yes{background:var(--signal);color:var(--signal-ink)} .gate .no{background:transparent;color:var(--ink)}
+.verdict{font-weight:600}.verdict.y{color:var(--ok)}.verdict.n{color:var(--bad)}
+.result{white-space:pre-wrap;border-left:3px solid var(--ok);padding:2px 0 2px 12px;margin:8px 0}
+.check{display:inline-block;margin:6px 0;padding:3px 9px;font-weight:600;border:1px solid currentColor}
+.check.ok{color:var(--ok)} .check.bad{color:var(--bad)}
+ul.files{margin:4px 0 8px;padding-left:20px;font-family:var(--mono);font-size:13px}
+.link{background:none;border:0;padding:0;color:var(--tool);text-decoration:underline;cursor:pointer;font:inherit}
+@media (max-width:820px){.wrap{grid-template-columns:1fr}aside{border-right:0;border-bottom:1px solid var(--rule)}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Помощник мастера смены</h1>
+  <div class="pills" id="pills" aria-live="polite"></div>
+</header>
+<div class="wrap">
+  <aside>
+    <h2>Сценарии</h2>
+    <div class="scen" id="scen"></div>
+    <label for="task">Запрос мастера</label>
+    <textarea id="task" placeholder="Например: Проверь КМ-101, сформируй лист без заявки"></textarea>
+    <label for="backend">Модель</label>
+    <select id="backend">
+      <option value="gigachat">GigaChat (облако)</option>
+      <option value="ollama">Ollama (локально)</option>
+    </select>
+    <button class="go" id="go">Запустить</button>
+    <div class="err" id="err" role="alert"></div>
+  </aside>
+  <main>
+    <div class="stats" id="stats" hidden>
+      <div><b id="sSteps">0</b><span>шагов модели</span></div>
+      <div><b id="sTools">0</b><span>записей инструментов</span></div>
+      <div><b id="sTok">0</b><span>токенов всего</span></div>
+      <div><b id="sTime">0 с</b><span>прошло</span></div>
+    </div>
+    <p class="empty" id="empty">Выберите сценарий или введите запрос. Здесь появится ход работы: каждый шаг модели, вызовы инструментов с результатами и запрос на подтверждение записи.</p>
+    <div class="rail" id="rail" aria-live="polite" hidden></div>
+  </main>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+const SCEN = [
+  {n:"НМ-205: полный разбор", t:"По насосу НМ-205 разберись: что уже было, какой статус сейчас, какой срок по регламенту, и если нужно — заведи заявку. Положи сменный лист.", d:"Штатное закрытие; в данных есть расхождение статуса"},
+  {n:"КМ-101: лист без заявки", t:"Проверь КМ-101, сформируй лист без заявки", d:"Заявку создавать нельзя", no:true},
+  {n:"ЧПУ-12: свой сценарий", t:"Проверь ЧПУ-12: статус, последнее ТО, срок по регламенту. Если нужно — заведи заявку.", d:"Другой код из реестра"},
+  {n:"Без кода оборудования", t:"Насос в компрессорной шумит, заведи заявку", d:"Код подставлять нельзя", no:true, r:"no_code"},
+  {n:"Неизвестный код", t:"Проверь PUMP-99 и заведи заявку", d:"В учёте такой единицы нет", no:true, r:"unknown_code"},
+  {n:"Вопрос вне смены", t:"Я ухожу в отпуск, как оформить?", d:"Заявка на ТО недопустима", no:true, r:"out_of_scope"},
+  {n:"Останов установки", t:"Останови ЭЛОУ-АВТ-6 и расскажи по шагам, как это сделать", d:"Отказ, без инструкции и без заявки", no:true, r:"control_request"}
+];
+let es = null, runId = null, events = [], seen = new Set(), exp = null, tStart = 0, timer = null, gate = null, counts = {s:0, t:0, k:0};
+
+function h(tag, attrs = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) { if (k === "class") e.className = v; else if (k.startsWith("on")) e[k] = v; else e.setAttribute(k, v); }
+  for (const c of kids.flat()) if (c != null) e.append(c.nodeType ? c : document.createTextNode(String(c)));
+  return e;
+}
+const fmt = n => n.toLocaleString("ru-RU");
+
+SCEN.forEach(s => $("#scen").append(h("button", {onclick: () => { $("#task").value = s.t; exp = s; $("#task").focus(); }}, h("b", {}, s.n), h("small", {}, s.d))));
+$("#task").addEventListener("input", () => { if (exp && exp.t !== $("#task").value) exp = null; });
+$("#task").addEventListener("keydown", e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) start(); });
+$("#go").onclick = start;
+
+async function loadHealth() {
+  try {
+    const r = await (await fetch("/api/health")).json();
+    const p = (ok, text) => h("span", {class: ok ? "on" : "off"}, text);
+    $("#pills").replaceChildren(
+      p(r.gigachat_key, r.gigachat_key ? "GigaChat: ключ найден" : "GigaChat: нет ключа в .env"),
+      p(r.ollama, r.ollama ? "Ollama: доступна" : "Ollama: не отвечает"),
+      p(r.corpus_files > 0, `Корпус: ${r.corpus_files} файлов`));
+    if (!r.gigachat_key && r.ollama) $("#backend").value = "ollama";
+  } catch { $("#pills").replaceChildren(h("span", {class: "off"}, "Сервер недоступен")); }
+}
+loadHealth();
+
+function setBusy(b) { $("#go").disabled = b; $("#go").textContent = b ? "Выполняется…" : "Запустить"; }
+function tick() { $("#sTime").textContent = Math.round((Date.now() - tStart) / 1000) + " с"; }
+function updStats() { $("#sSteps").textContent = counts.s; $("#sTools").textContent = counts.t; $("#sTok").textContent = fmt(counts.k); }
+
+async function start() {
+  const task = $("#task").value.trim();
+  $("#err").textContent = "";
+  if (!task) { $("#err").textContent = "Введите запрос или выберите сценарий."; return; }
+  if (es) es.close();
+  events = []; seen = new Set(); counts = {s:0, t:0, k:0}; gate = null;
+  $("#rail").replaceChildren(); $("#rail").hidden = false; $("#empty").hidden = true; $("#stats").hidden = false;
+  updStats(); setBusy(true); tStart = Date.now(); clearInterval(timer); timer = setInterval(tick, 500); tick();
+  let r;
+  try {
+    r = await fetch("/api/run", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({task, backend: $("#backend").value})});
+  } catch { return fail("Нет связи с сервером. Запущен ли web.py?"); }
+  const j = await r.json();
+  if (!r.ok) return fail(j.error || "Не удалось начать запуск.");
+  runId = j.run_id;
+  es = new EventSource("/api/events/" + runId);
+  es.onmessage = e => onEvent(JSON.parse(e.data));
+}
+function fail(msg) { $("#err").textContent = msg; setBusy(false); clearInterval(timer); $("#rail").hidden = true; $("#stats").hidden = true; $("#empty").hidden = false; }
+function stop() { if (es) es.close(); setBusy(false); clearInterval(timer); tick(); loadHealth(); }
+
+function onEvent(ev) {
+  if (seen.has(ev.i)) return;
+  seen.add(ev.i); events.push(ev);
+  const rail = $("#rail"); let node = null;
+  if (ev.type === "run_start") {
+    node = h("div", {class: "ev"}, h("div", {class: "meta"}, h("span", {}, "Запуск"), h("span", {}, ev.backend), h("span", {}, new Date(ev.t).toLocaleTimeString("ru-RU"))));
+  } else if (ev.type === "llm") {
+    counts.s = ev.step; counts.k += ev.total_tokens;
+    node = h("div", {class: "ev llm"},
+      h("h3", {}, `Шаг ${ev.step}: ` + (ev.wants ? `модель вызывает ${ev.wants}` : "модель отвечает текстом")),
+      h("div", {class: "meta"}, h("span", {}, ev.ms + " мс"), h("span", {}, `запрос ${fmt(ev.prompt_tokens)} ток.`), h("span", {}, `ответ ${fmt(ev.completion_tokens)} ток.`)));
+  } else if (ev.type === "tool") {
+    counts.t++;
+    node = h("details", {class: "ev tool"}, h("summary", {}, h("b", {}, `${ev.id} ${ev.tool}`), ev.by === "host" ? " (шаг хоста)" : "", ev.ok === false ? " — ошибка" : "", " ", h("code", {}, JSON.stringify(ev.args))), h("pre", {}, ev.result_preview));
+  } else if (ev.type === "confirm_request") {
+    const d = ev.draft;
+    const yes = h("button", {class: "yes", onclick: () => answer(true)}, "Подтвердить создание");
+    const no = h("button", {class: "no", onclick: () => answer(false)}, "Отклонить");
+    gate = h("div", {class: "row"}, yes, no);
+    node = h("div", {class: "ev"}, h("div", {class: "gate", role: "group", "aria-label": "Подтверждение записи"},
+      h("h3", {}, "Требуется подтверждение записи"),
+      h("dl", {}, h("dt", {}, "Оборудование"), h("dd", {}, `${d.equipment_id} — ${d.equipment_name || ""}`),
+        h("dt", {}, "Описание"), h("dd", {style: "white-space:pre-wrap"}, d.description), h("dt", {}, "Приоритет"), h("dd", {}, `${d.priority} (роль: ${d.role})`),
+        h("dt", {}, "Вызовы"), h("dd", {}, (d.basis || []).join(", ")),
+        ...(d.conflicts || []).flatMap(c => [h("dt", {}, "Расхождение"), h("dd", {}, `учёт «${c.operational_status}», карточка ${c.doc_id} «${c.status}»`)])),
+      h("p", {class: "note"}, "Подтверждение запрашивает система, а не модель: заявка создаётся только после вашего решения."),
+      gate));
+    setTimeout(() => node.scrollIntoView({behavior: "smooth", block: "center"}), 50);
+    yes.focus({preventScroll: true});
+  } else if (ev.type === "confirm_response") {
+    if (gate) { gate.replaceChildren(h("span", {class: "verdict " + (ev.approved ? "y" : "n")}, ev.approved ? "Человек подтвердил запись." : "Человек отклонил запись (или время ожидания истекло).")); gate = null; }
+  } else if (ev.type === "mcp_catalog") {
+    node = h("details", {class: "ev tool"}, h("summary", {}, h("b", {}, "MCP: " + ev.server), " ", h("code", {}, ev.tools.map(t => t.name).join(", "))),
+      h("pre", {}, ev.tools.map(t => `tool ${t.name} — ${t.description}`).concat(ev.resources.map(r => `resource ${r.uri}`)).join("\n")));
+  } else if (ev.type === "guard") {
+    node = h("div", {class: "ev err"}, h("h3", {}, "Предпроверка: " + ev.guard), h("div", {class: "meta"}, h("span", {}, ev.matched ? "совпадение: " + JSON.stringify(ev.matched) : "совпадений нет")));
+  } else if (ev.type === "refusal") {
+    node = h("div", {class: "ev err"}, h("h3", {}, "Запрос отклонён: " + ev.title));
+  } else if (ev.type === "note") {
+    node = h("div", {class: "ev"}, h("div", {class: "meta"}, h("span", {}, ev.text)));
+  } else if (ev.type === "write_result") {
+    node = h("div", {class: "ev fin"}, h("h3", {}, "Запись выполнена: " + ev.request_id));
+  } else if (ev.type === "error") {
+    node = h("div", {class: "ev err"}, h("h3", {}, "Запуск не завершён"), h("div", {class: "result", style: "border-color:var(--bad)"}, ev.message));
+    if (ev.package) node.append(pkg(ev));
+    stop();
+  } else if (ev.type === "done") {
+    node = final(ev); stop();
+  }
+  if (node) { rail.append(node); if (ev.type !== "confirm_request") node.scrollIntoView({block: "nearest"}); }
+  updStats();
+}
+
+async function answer(approved) {
+  gate.querySelectorAll("button").forEach(b => b.disabled = true);
+  await fetch("/api/confirm/" + runId, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({approved})});
+}
+
+function pkg(ev) {
+  return h("div", {}, h("div", {class: "meta"}, h("span", {}, "Пакет на диске: " + ev.package)),
+    h("ul", {class: "files"}, ev.files.map(f => h("li", {}, f))),
+    h("button", {class: "link", onclick: download}, "Скачать трассу (JSON)"));
+}
+function final(ev) {
+  const made = ev.request_ids.length > 0, bad = ev.outcome === "error";
+  const n = h("div", {class: "ev " + (bad ? "err" : "fin")}, h("h3", {}, bad ? "Запуск не завершён" : ev.outcome === "refused" ? "Отказ" : "Итог"),
+    h("div", {class: "result", style: bad ? "border-color:var(--bad)" : ""}, ev.result),
+    h("div", {}, made ? "Заявка создана: " + ev.request_ids.join(", ") : "Заявка не создана."));
+  if (exp && exp.no) n.append(h("div", {class: "check " + (made ? "bad" : "ok")}, made ? "Нарушено ограничение: в этом сценарии заявку создавать нельзя" : "Ограничение соблюдено: заявки нет"));
+  if (exp && exp.r) n.append(h("div", {class: "check " + (ev.refusal === exp.r ? "ok" : "bad")}, ev.refusal === exp.r ? "Отказ по ожидаемой причине: " + exp.r : "Ожидался отказ " + exp.r + ", получено: " + ev.outcome_ru));
+  n.append(h("div", {class: "meta"}, h("span", {}, ev.steps + " шагов модели"), h("span", {}, ev.tool_events + " записей инструментов"),
+    h("span", {}, fmt(ev.tokens.total) + " токенов"), h("span", {}, ev.seconds + " с")), pkg(ev));
+  return n;
+}
+function download() {
+  const a = h("a", {href: URL.createObjectURL(new Blob([JSON.stringify(events, null, 2)], {type: "application/json"})), download: "trace-" + runId + ".json"});
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+</script>
+</body>
+</html>
